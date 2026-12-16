@@ -35,7 +35,7 @@ export interface BuildLittleFsOptions {
 const encoder = new TextEncoder();
 
 export async function fetchFirmwareManifest(
-  url = '/firmware/manifest.json'
+  url = 'firmware/manifest.json'
 ): Promise<FirmwareManifest> {
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) {

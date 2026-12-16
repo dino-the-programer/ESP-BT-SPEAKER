@@ -7,17 +7,17 @@
   "firmwareParts": [
     {
       "label": "Bootloader",
-      "url": "/firmware/bootloader.bin",
+      "url": "firmware/bootloader.bin",
       "address": 4096
     },
     {
       "label": "Partitions",
-      "url": "/firmware/partitions.bin",
+      "url": "firmware/partitions.bin",
       "address": 32768
     },
     {
       "label": "Application Firmware",
-      "url": "/firmware/firmware.bin",
+      "url": "firmware/firmware.bin",
       "address": 65536
     }
   ],
@@ -26,12 +26,12 @@
     "blockSize": 4096,
     "blockCount": 224,
     "files": [
-      { "path": "/bt_name.txt", "url": "/data/bt_name.txt" },
-      { "path": "/buttons.cfg", "url": "/data/buttons.cfg" },
-      { "path": "/eq.cfg", "url": "/data/eq.cfg" },
-      { "path": "/bt_start.raw", "url": "/data/bt_start.raw" },
-      { "path": "/connect.raw", "url": "/data/connect.raw" },
-      { "path": "/disconnect.raw", "url": "/data/disconnect.raw" }
+      { "path": "/bt_name.txt", "url": "data/bt_name.txt" },
+      { "path": "/buttons.cfg", "url": "data/buttons.cfg" },
+      { "path": "/eq.cfg", "url": "data/eq.cfg" },
+      { "path": "/bt_start.raw", "url": "data/bt_start.raw" },
+      { "path": "/connect.raw", "url": "data/connect.raw" },
+      { "path": "/disconnect.raw", "url": "data/disconnect.raw" }
     ]
   }
 }
