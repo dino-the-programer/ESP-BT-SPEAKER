@@ -38,7 +38,7 @@ ESP32 Bluetooth Classic (A2DP) audio sink with a real-time parametric equalizer,
 ## Quick Start
 
 ### Using the App & Flashing Firmware (No Setup Required)
-- Open the hosted **GitHub Pages** link in **Chrome** or **Edge** (required for Web Bluetooth and Web Serial).
+- Open [ESP-BT-SPEAKER](https://dino-the-programer.github.io/ESP-BT-SPEAKER/) in **Chrome** or **Edge** (required for Web Bluetooth and Web Serial).
 - You do **not** need to install PlatformIO, clone the repo, or compile anything to flash an ESP32 — the **Firmware** tab pulls the released firmware binaries and flashes them along with your custom Bluetooth name and LittleFS files in one click over USB.
 
 ### Modifying the Web App (Optional)
