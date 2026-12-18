@@ -94,3 +94,15 @@ jobs:
             release_assets/upesy_wroom-bootloader.bin
             release_assets/upesy_wroom-partitions.bin
             release_assets/manifest.json
+
+      - name: Publish Latest Firmware to firmware Branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan firmware
+          git rm -rf . >/dev/null 2>&1 || true
+          cp release_assets/* .
+          rm -rf release_assets Speaker app docs .github .gitignore README.md 2>/dev/null || true
+          git add -A
+          git commit -m "Firmware ${{ steps.prep.outputs.version }}"
+          git push -f origin firmware
