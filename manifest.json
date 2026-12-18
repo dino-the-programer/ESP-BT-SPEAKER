@@ -1,0 +1,31 @@
+{
+  "version": "v1.0.3",
+  "boards": [
+    {
+      "id": "upesy_wroom",
+      "name": "uPesy ESP32 Wroom",
+      "chip": "ESP32",
+      "flashMode": "dio",
+      "flashFreq": "40m",
+      "flashSize": "4MB",
+      "firmwareParts": [
+        { "label": "Bootloader", "url": "upesy_wroom-bootloader.bin", "address": 4096 },
+        { "label": "Partitions", "url": "upesy_wroom-partitions.bin", "address": 32768 },
+        { "label": "Application Firmware", "url": "upesy_wroom-firmware.bin", "address": 65536 }
+      ],
+      "littlefs": {
+        "address": 3211264,
+        "blockSize": 4096,
+        "blockCount": 224
+      }
+    }
+  ],
+  "littlefsFiles": [
+    { "path": "/bt_name.txt", "url": "data/bt_name.txt" },
+    { "path": "/buttons.cfg", "url": "data/buttons.cfg" },
+    { "path": "/eq.cfg", "url": "data/eq.cfg" },
+    { "path": "/bt_start.raw", "url": "data/bt_start.raw" },
+    { "path": "/connect.raw", "url": "data/connect.raw" },
+    { "path": "/disconnect.raw", "url": "data/disconnect.raw" }
+  ]
+}
