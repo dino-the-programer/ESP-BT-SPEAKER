@@ -3,10 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ESP32 A2DP LittleFS Audio, Config &amp; BLE Studio</title>
+    <title>ESP-BT-SPEAKER</title>
+    <style>
+      .app-loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: radial-gradient(circle at 50% 35%, #121633 0%, #070913 70%);
+        color: #f8fafc;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+        z-index: 9999;
+      }
+      .app-loader-title {
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #94a3b8;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-loader" aria-label="Loading ESP-BT-SPEAKER">
+        <img src="loader.svg" alt="Loading..." width="88" height="88" />
+        <div class="app-loader-title">ESP-BT-SPEAKER</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
