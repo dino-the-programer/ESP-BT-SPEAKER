@@ -5,6 +5,7 @@ import {
   buildLittleFsImage,
   fetchBinaryAsset,
   fetchFirmwareManifest,
+  fetchFirmwareVersions,
   type FirmwareManifest
 } from '../utils/littlefsBuilder';
 
@@ -22,6 +23,9 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
   uiEqCfgText
 }) => {
   const [manifest, setManifest] = useState<FirmwareManifest | null>(null);
+  const [versions, setVersions] = useState<string[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<string>('latest');
+  const [selectedBoardId, setSelectedBoardId] = useState<string>('');
   const [manifestError, setManifestError] = useState<string>('');
   const [btName, setBtName] = useState<string>(defaultBtName || 'ESP32_DAC_Speaker');
   const [flashModeChoice, setFlashModeChoice] = useState<'full' | 'littlefs-only'>('full');
@@ -39,23 +43,34 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
   };
 
   useEffect(() => {
-    fetchFirmwareManifest()
+    void fetchFirmwareVersions().then(setVersions);
+  }, []);
+
+  useEffect(() => {
+    fetchFirmwareManifest(selectedVersion)
       .then((m) => {
         setManifest(m);
+        if (m.boards.length > 0) {
+          setSelectedBoardId((prev) => prev || m.boards[0].id);
+        }
         setManifestError('');
       })
       .catch((err) => {
         setManifestError(err instanceof Error ? err.message : String(err));
       });
-  }, []);
+  }, [selectedVersion]);
+
+  const selectedBoard =
+    manifest?.boards.find((b) => b.id === selectedBoardId) ?? manifest?.boards[0] ?? null;
 
   const buildCurrentLittleFs = async (m: FirmwareManifest): Promise<Uint8Array> => {
+    if (!selectedBoard) throw new Error('No target board selected');
     const overrides: Record<string, Uint8Array> = {};
     if (useUiConfigs) {
       if (uiButtonsCfgText) overrides['/buttons.cfg'] = encoder.encode(uiButtonsCfgText);
       if (uiEqCfgText) overrides['/eq.cfg'] = encoder.encode(uiEqCfgText);
     }
-    return buildLittleFsImage(m, {
+    return buildLittleFsImage(selectedBoard, m.littlefsFiles, {
       btName,
       overrides,
       onLog: appendLog
@@ -63,13 +78,14 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
   };
 
   const handleFlash = async () => {
-    if (!manifest) return;
+    if (!manifest || !selectedBoard) return;
     setFlashing(true);
     setProgressPct(0);
     setLogs([]);
 
     try {
       setProgressLabel('Building littlefs.bin in browser...');
+      appendLog(`Target board: ${selectedBoard.name} (${manifest.version})`);
       appendLog('Building littlefs.bin from /data/ assets...');
       const littleFsBin = await buildCurrentLittleFs(manifest);
       appendLog(`Built littlefs.bin (${formatBytes(littleFsBin.length)})`);
@@ -77,7 +93,7 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
       const parts: FlashImagePart[] = [];
       if (flashModeChoice === 'full') {
         setProgressLabel('Downloading firmware binaries...');
-        for (const fwPart of manifest.firmwareParts) {
+        for (const fwPart of selectedBoard.firmwareParts) {
           appendLog(`Fetching ${fwPart.label} (${fwPart.url})...`);
           const data = await fetchBinaryAsset(fwPart.url);
           parts.push({
@@ -90,16 +106,16 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
 
       parts.push({
         label: 'LittleFS (/data)',
-        address: manifest.littlefs.address,
+        address: selectedBoard.littlefs.address,
         data: littleFsBin
       });
 
       setProgressLabel('Select ESP32 USB Serial port...');
       const chip = await flashEsp32Images(parts, {
         baudrate,
-        flashMode: manifest.flashMode,
-        flashFreq: manifest.flashFreq,
-        flashSize: manifest.flashSize,
+        flashMode: selectedBoard.flashMode,
+        flashFreq: selectedBoard.flashFreq,
+        flashSize: selectedBoard.flashSize,
         onProgress: (info) => {
           setProgressPct(info.percent);
           setProgressLabel(`Flashing ${info.label}: ${info.percent}%`);
@@ -140,9 +156,16 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
     <section className="card">
       <h2>
         <span>USB Factory Flasher (Firmware + LittleFS)</span>
-        <span className="badge">
-          {webSerialOk ? 'WebSerial Ready' : 'Use Chrome / Edge'}
-        </span>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {manifest && (
+            <span className="badge">
+              Firmware {manifest.version}
+            </span>
+          )}
+          <span className="badge">
+            {webSerialOk ? 'WebSerial Ready' : 'Use Chrome / Edge'}
+          </span>
+        </div>
       </h2>
 
       {manifestError && (
@@ -152,6 +175,37 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
       )}
 
       <div className="form-grid" style={{ marginBottom: 12 }}>
+        <div className="field-group">
+          <label className="field-label">Firmware Version</label>
+          <select
+            value={selectedVersion}
+            onChange={(e) => setSelectedVersion(e.target.value)}
+            disabled={flashing}
+          >
+            <option value="latest">Latest</option>
+            {versions.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field-group">
+          <label className="field-label">Target Board</label>
+          <select
+            value={selectedBoard?.id ?? ''}
+            onChange={(e) => setSelectedBoardId(e.target.value)}
+            disabled={flashing || !manifest}
+          >
+            {(manifest?.boards ?? []).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.id})
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="field-group">
           <label className="field-label">Bluetooth Name (/bt_name.txt)</label>
           <input
@@ -202,12 +256,12 @@ export const FlasherCard: React.FC<FlasherCardProps> = ({
         </label>
       </div>
 
-      {manifest && (
+      {manifest && selectedBoard && (
         <p style={{ margin: '0 0 12px', fontSize: '0.8rem', color: 'var(--muted)' }}>
-          Target: <code>{manifest.board}</code> &bull; Filesystem:{' '}
-          <code>{formatBytes(manifest.littlefs.blockSize * manifest.littlefs.blockCount)}</code> at{' '}
-          <code>0x{manifest.littlefs.address.toString(16).toUpperCase()}</code> &bull; Packing{' '}
-          <code>{manifest.littlefs.files.length}</code> files
+          Target: <code>{selectedBoard.id}</code> &bull; Version: <code>{manifest.version}</code> &bull; Filesystem:{' '}
+          <code>{formatBytes(selectedBoard.littlefs.blockSize * selectedBoard.littlefs.blockCount)}</code> at{' '}
+          <code>0x{selectedBoard.littlefs.address.toString(16).toUpperCase()}</code> &bull; Packing{' '}
+          <code>{manifest.littlefsFiles.length}</code> files
         </p>
       )}
 

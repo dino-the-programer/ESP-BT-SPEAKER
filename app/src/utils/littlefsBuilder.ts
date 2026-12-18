@@ -11,9 +11,10 @@ export interface LittleFsFileEntry {
   url: string;
 }
 
-export interface FirmwareManifest {
+export interface BoardManifest {
+  id: string;
+  name: string;
   chip: string;
-  board: string;
   flashMode: string;
   flashFreq: string;
   flashSize: string;
@@ -22,8 +23,13 @@ export interface FirmwareManifest {
     address: number;
     blockSize: number;
     blockCount: number;
-    files: LittleFsFileEntry[];
   };
+}
+
+export interface FirmwareManifest {
+  version: string;
+  boards: BoardManifest[];
+  littlefsFiles: LittleFsFileEntry[];
 }
 
 export interface BuildLittleFsOptions {
@@ -32,14 +38,63 @@ export interface BuildLittleFsOptions {
   onLog?: (msg: string) => void;
 }
 
+const FIRMWARE_RAW_BASE =
+  'https://raw.githubusercontent.com/dino-the-programer/ESP-BT-SPEAKER/firmware/';
+
 const encoder = new TextEncoder();
 
+export async function fetchFirmwareVersions(): Promise<string[]> {
+  try {
+    const res = await fetch(`${FIRMWARE_RAW_BASE}versions.json`, { cache: 'no-store' });
+    if (res.ok) {
+      const list = (await res.json()) as unknown;
+      if (Array.isArray(list)) {
+        return list.filter((v): v is string => typeof v === 'string');
+      }
+    }
+  } catch {
+    // ignore if offline or versions.json does not exist yet
+  }
+  return [];
+}
+
 export async function fetchFirmwareManifest(
-  url = 'firmware/manifest.json'
+  version?: string,
+  fallbackUrl = 'firmware/manifest.json'
 ): Promise<FirmwareManifest> {
-  const res = await fetch(url, { cache: 'no-store' });
+  let targetVersion = version;
+  if (!targetVersion || targetVersion === 'latest') {
+    const versions = await fetchFirmwareVersions();
+    if (versions.length > 0) {
+      targetVersion = versions[0];
+    }
+  }
+
+  const base =
+    targetVersion && targetVersion !== 'latest'
+      ? `${FIRMWARE_RAW_BASE}versions/${encodeURIComponent(targetVersion)}/`
+      : FIRMWARE_RAW_BASE;
+
+  try {
+    const mRes = await fetch(`${base}manifest.json`, { cache: 'no-store' });
+    if (mRes.ok) {
+      const manifest = (await mRes.json()) as FirmwareManifest;
+      manifest.boards = manifest.boards.map((b) => ({
+        ...b,
+        firmwareParts: b.firmwareParts.map((p) => ({
+          ...p,
+          url: p.url.startsWith('http') ? p.url : `${base}${p.url}`
+        }))
+      }));
+      return manifest;
+    }
+  } catch {
+    // Fall back to local public/firmware/manifest.json
+  }
+
+  const res = await fetch(fallbackUrl, { cache: 'no-store' });
   if (!res.ok) {
-    throw new Error(`Failed to load firmware manifest (${url}): HTTP ${res.status}`);
+    throw new Error(`Failed to load firmware manifest (${fallbackUrl}): HTTP ${res.status}`);
   }
   return (await res.json()) as FirmwareManifest;
 }
@@ -66,10 +121,11 @@ export async function fetchBinaryAsset(url: string): Promise<Uint8Array> {
  * (and optional UI config overrides), and packs a valid ESP32 littlefs.bin image.
  */
 export async function buildLittleFsImage(
-  manifest: FirmwareManifest,
+  board: BoardManifest,
+  files: LittleFsFileEntry[],
   options: BuildLittleFsOptions
 ): Promise<Uint8Array> {
-  const { blockSize, blockCount, files } = manifest.littlefs;
+  const { blockSize, blockCount } = board.littlefs;
   const totalBytes = blockSize * blockCount;
   const flashBuffer = new Uint8Array(totalBytes);
   flashBuffer.fill(0xff);
