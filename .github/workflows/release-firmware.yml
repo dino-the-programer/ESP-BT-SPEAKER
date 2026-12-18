@@ -95,14 +95,38 @@ jobs:
             release_assets/upesy_wroom-partitions.bin
             release_assets/manifest.json
 
-      - name: Publish Latest Firmware to firmware Branch
+      - name: Publish Latest & Versioned Firmware to firmware Branch
         run: |
+          VERSION="${{ steps.prep.outputs.version }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout --orphan firmware
-          git rm -rf . >/dev/null 2>&1 || true
+
+          if git ls-remote --exit-code --heads origin firmware >/dev/null 2>&1; then
+            git fetch origin firmware
+            git checkout -B firmware origin/firmware
+          else
+            git checkout --orphan firmware
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          mkdir -p "versions/$VERSION"
+          cp release_assets/* "versions/$VERSION/"
           cp release_assets/* .
+
+          python3 -c "
+          import json, os
+          v = '$VERSION'
+          versions = []
+          if os.path.exists('versions.json'):
+              try:
+                  versions = json.load(open('versions.json'))
+              except Exception:
+                  versions = []
+          versions = [v] + [x for x in versions if x != v]
+          json.dump(versions, open('versions.json', 'w'), indent=2)
+          "
+
           rm -rf release_assets Speaker app docs .github .gitignore README.md 2>/dev/null || true
           git add -A
-          git commit -m "Firmware ${{ steps.prep.outputs.version }}"
-          git push -f origin firmware
+          git commit -m "Firmware $VERSION"
+          git push origin firmware
