@@ -38,13 +38,59 @@ jobs:
       - name: Build Firmware
         run: pio run -d Speaker
 
+      - name: Prepare Release Assets & Manifest
+        id: prep
+        run: |
+          VERSION="v1.0.${{ github.run_number }}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p release_assets
+
+          cp Speaker/.pio/build/upesy_wroom/bootloader.bin release_assets/upesy_wroom-bootloader.bin
+          cp Speaker/.pio/build/upesy_wroom/partitions.bin release_assets/upesy_wroom-partitions.bin
+          cp Speaker/.pio/build/upesy_wroom/firmware.bin release_assets/upesy_wroom-firmware.bin
+
+          cat <<EOF > release_assets/manifest.json
+          {
+            "version": "$VERSION",
+            "boards": [
+              {
+                "id": "upesy_wroom",
+                "name": "uPesy ESP32 Wroom",
+                "chip": "ESP32",
+                "flashMode": "dio",
+                "flashFreq": "40m",
+                "flashSize": "4MB",
+                "firmwareParts": [
+                  { "label": "Bootloader", "url": "upesy_wroom-bootloader.bin", "address": 4096 },
+                  { "label": "Partitions", "url": "upesy_wroom-partitions.bin", "address": 32768 },
+                  { "label": "Application Firmware", "url": "upesy_wroom-firmware.bin", "address": 65536 }
+                ],
+                "littlefs": {
+                  "address": 3211264,
+                  "blockSize": 4096,
+                  "blockCount": 224
+                }
+              }
+            ],
+            "littlefsFiles": [
+              { "path": "/bt_name.txt", "url": "data/bt_name.txt" },
+              { "path": "/buttons.cfg", "url": "data/buttons.cfg" },
+              { "path": "/eq.cfg", "url": "data/eq.cfg" },
+              { "path": "/bt_start.raw", "url": "data/bt_start.raw" },
+              { "path": "/connect.raw", "url": "data/connect.raw" },
+              { "path": "/disconnect.raw", "url": "data/disconnect.raw" }
+            ]
+          }
+          EOF
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: firmware-${{ github.run_number }}
-          name: Firmware Build #${{ github.run_number }}
+          tag_name: ${{ steps.prep.outputs.version }}
+          name: Firmware ${{ steps.prep.outputs.version }}
           generate_release_notes: true
           files: |
-            Speaker/.pio/build/upesy_wroom/firmware.bin
-            Speaker/.pio/build/upesy_wroom/bootloader.bin
-            Speaker/.pio/build/upesy_wroom/partitions.bin
+            release_assets/upesy_wroom-firmware.bin
+            release_assets/upesy_wroom-bootloader.bin
+            release_assets/upesy_wroom-partitions.bin
+            release_assets/manifest.json
